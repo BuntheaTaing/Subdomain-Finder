@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SubDomain Finder — OSINT Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0e14;
+      color: #c9d1d9;
+      font-family: "Fira Code", "Cascadia Code", "JetBrains Mono", "Consolas", monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    a { color: #58a6ff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px;
+      width: 100%;
+    }
+    header {
+      border-bottom: 1px solid #21262d;
+      padding-bottom: 16px;
+      margin-bottom: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+    header h1 {
+      font-size: 1.6rem;
+      font-weight: 600;
+      color: #00d4aa;
+      letter-spacing: 0.5px;
+    }
+    header h1 small {
+      font-size: 0.75rem;
+      color: #8b949e;
+      font-weight: 400;
+      margin-left: 10px;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: #8b949e;
+    }
+    .status-badge .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot.green { background: #3fb950; }
+    .dot.red   { background: #f85149; }
+    .dot.gray  { background: #484f58; }
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+    .search-box input {
+      flex: 1;
+      min-width: 220px;
+      padding: 12px 16px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      color: #c9d1d9;
+      font-family: inherit;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .search-box input:focus {
+      border-color: #00d4aa;
+    }
+    .search-box input::placeholder {
+      color: #484f58;
+    }
+    .search-box button {
+      padding: 12px 28px;
+      background: #00d4aa;
+      color: #0b0e14;
+      border: none;
+      border-radius: 6px;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-box button:hover { opacity: 0.85; }
+    .search-box button:active { transform: scale(0.97); }
+    .search-box button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .search-box button .spinner {
+      display: none;
+      width: 16px; height: 16px;
+      border: 2px solid #0b0e14;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    .search-box button.loading .spinner { display: inline-block; }
+    .search-box button.loading .btn-text { display: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px 40px;
+      margin-bottom: 20px;
+      padding: 14px 18px;
+      background: #161b22;
+      border: 1px solid #21262d;
+      border-radius: 6px;
+      font-size: 0.85rem;
+    }
+    .summary .stat span {
+      color: #8b949e;
+    }
+    .summary .stat strong {
+      color: #f0f6fc;
+      margin-left: 4px;
+    }
+    .summary .stat strong.live { color: #00d4aa; }
+    .summary .stat strong.err  { color: #f85149; }
+    .table-wrapper {
+      overflow-x: auto;
+      border: 1px solid #21262d;
+      border-radius: 6px;
+      background: #0d1117;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    thead th {
+      text-align: left;
+      padding: 12px 14px;
+      background: #161b22;
+      border-bottom: 1px solid #21262d;
+      color: #8b949e;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      font-size: 0.75rem;
+      white-space: nowrap;
+    }
+    tbody tr {
+      border-bottom: 1px solid #21262d;
+      transition: background 0.15s;
+    }
+    tbody tr:hover { background: #161b22; }
+    tbody td {
+      padding: 10px 14px;
+      white-space: nowrap;
+    }
+    .col-subdomain { color: #58a6ff; font-weight: 500; }
+    .col-url       { color: #8b949e; }
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+    .badge-2xx { background: #1b3a2b; color: #3fb950; }
+    .badge-3xx { background: #2d2b1a; color: #d29922; }
+    .badge-4xx { background: #3d1f1f; color: #f85149; }
+    .badge-5xx { background: #3d1f1f; color: #f85149; }
+    .badge-err { background: #1c2128; color: #484f58; }
+    .console-line {
+      margin-top: 24px;
+      padding: 10px 14px;
+      background: #161b22;
+      border: 1px solid #21262d;
+      border-radius: 6px;
+      color: #484f58;
+      font-size: 0.8rem;
+    }
+    .console-line .prompt { color: #00d4aa; }
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #484f58;
+    }
+    .empty-state .icon { font-size: 2rem; margin-bottom: 10px; }
+    .hidden { display: none !important; }
+    .mt-4  { margin-top: 16px; }
+    @media (max-width: 700px) {
+      header { flex-direction: column; align-items: flex-start; gap: 8px; }
+      .search-box button { width: 100%; justify-content: center; }
+      .summary { flex-direction: column; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <pre style="color:#00d4aa;font-size:0.6rem;line-height:1.1;margin-bottom:4px;">
+  $$$$$$\  $$\   $$\ $$$$$$$\        $$$$$$$$\ $$$$$$\ $$\   $$\ $$$$$$$\  $$$$$$$$\ $$$$$$$\        
+$$  __$$\ $$ |  $$ |$$  __$$\       $$  _____|\_$$  _|$$$\  $$ |$$  __$$\ $$  _____|$$  __$$\       
+$$ /  \__|$$ |  $$ |$$ |  $$ |      $$ |        $$ |  $$$$\ $$ |$$ |  $$ |$$ |      $$ |  $$ |      
+\$$$$$$\  $$ |  $$ |$$$$$$$\ |      $$$$$\      $$ |  $$ $$\$$ |$$ |  $$ |$$$$$\    $$$$$$$  |      
+ \____$$\ $$ |  $$ |$$  __$$\       $$  __|     $$ |  $$ \$$$$ |$$ |  $$ |$$  __|   $$  __$$<       
+$$\   $$ |$$ |  $$ |$$ |  $$ |      $$ |        $$ |  $$ |\$$$ |$$ |  $$ |$$ |      $$ |  $$ |      
+\$$$$$$  |\$$$$$$  |$$$$$$$  |      $$ |      $$$$$$\ $$ | \$$ |$$$$$$$  |$$$$$$$$\ $$ |  $$ |      
+ \______/  \______/ \_______/       \__|      \______|\__|  \__|\_______/ \________|\__|  \__|      
+                                                                                                    
+                                                                                                    
+                                                                                                    
+        </pre>
+        <h1>subdomain-finder <small>v1.0 — OSINT</small></h1>
+      </div>
+      <div class="status-badge">
+        <span class="dot green" id="backendDot"></span>
+        <span id="backendStatus">connecting...</span>
+      </div>
+    </header>
+    <div class="search-box">
+      <input type="text" id="domainInput" placeholder="target.com" spellcheck="false"
+             autocomplete="off" value="hackerone.com" />
+      <button id="scanBtn">
+        <span class="btn-text">&#9654; Scan</span>
+        <span class="spinner"></span>
+      </button>
+    </div>
+    <div class="summary hidden" id="summaryBar">
+      <div class="stat"><span>Domain</span> <strong id="sumDomain">--</strong></div>
+      <div class="stat"><span>Scanned</span> <strong id="sumScanned">0</strong></div>
+      <div class="stat"><span>Live</span> <strong class="live" id="sumLive">0</strong></div>
+      <div class="stat"><span>Dead</span> <strong class="err" id="sumDead">0</strong></div>
+    </div>
+    <div class="table-wrapper" id="tableWrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Subdomain</th>
+            <th>URL</th>
+            <th>Status</th>
+            <th>Server</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody">
+          <tr>
+            <td colspan="5">
+              <div class="empty-state">
+                <div class="icon">&#9762;</div>
+                <div>Enter a domain and press <strong>Scan</strong> to begin.</div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="console-line" id="consoleLine">
+      <span class="prompt">$</span> <span id="consoleText">waiting for input...</span>
+    </div>
+  </div>
+
+  <script>
+    const BACKEND = "http://localhost:8081";
+
+    const domainInput   = document.getElementById("domainInput");
+    const scanBtn       = document.getElementById("scanBtn");
+    const summaryBar    = document.getElementById("summaryBar");
+    const sumDomain     = document.getElementById("sumDomain");
+    const sumScanned    = document.getElementById("sumScanned");
+    const sumLive       = document.getElementById("sumLive");
+    const sumDead       = document.getElementById("sumDead");
+    const resultsBody   = document.getElementById("resultsBody");
+    const consoleText   = document.getElementById("consoleText");
+    const backendDot    = document.getElementById("backendDot");
+    const backendStatus = document.getElementById("backendStatus");
+
+    function badgeClass(code) {
+      if (code >= 200 && code < 300) return "badge-2xx";
+      if (code >= 300 && code < 400) return "badge-3xx";
+      if (code >= 400 && code < 500) return "badge-4xx";
+      if (code >= 500) return "badge-5xx";
+      return "badge-err";
+    }
+
+    function setConsole(msg) {
+      consoleText.textContent = msg;
+    }
+
+    function setBackendStatus(ok) {
+      backendDot.className = "dot " + (ok ? "green" : "red");
+      backendStatus.textContent = ok ? "backend online" : "backend offline";
+    }
+
+    async function checkBackend() {
+      try {
+        const resp = await fetch(`${BACKEND}/health`, { signal: AbortSignal.timeout(3000) });
+        setBackendStatus(resp.ok);
+      } catch {
+        setBackendStatus(false);
+      }
+    }
+    setInterval(checkBackend, 15000);
+    checkBackend();
+
+    scanBtn.addEventListener("click", runScan);
+    domainInput.addEventListener("keydown", (e) => { if (e.key === "Enter") runScan(); });
+
+    async function runScan() {
+      const domain = domainInput.value.trim();
+      if (!domain) return;
+
+      scanBtn.classList.add("loading");
+      scanBtn.disabled = true;
+      resultsBody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:30px;color:#484f58;">
+        Scanning <strong>${domain}</strong> ...</td></tr>`;
+      summaryBar.classList.add("hidden");
+      setConsole(`scanning ${domain} ...`);
+
+      try {
+        const resp = await fetch(`${BACKEND}/scan?domain=${encodeURIComponent(domain)}`,
+          { signal: AbortSignal.timeout(60000) });
+
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          throw new Error(err.error || `HTTP ${resp.status}`);
+        }
+
+        const data = await resp.json();
+
+        const results = data.results || [];
+        const live = results.filter(r => r.alive);
+        const dead = results.filter(r => !r.alive);
+
+        sumDomain.textContent  = data.domain;
+        sumScanned.textContent = data.total_scanned;
+        sumLive.textContent    = live.length;
+        sumDead.textContent    = dead.length;
+        summaryBar.classList.remove("hidden");
+
+        if (live.length === 0) {
+          resultsBody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:30px;color:#484f58;">
+            <strong>No live subdomains found.</strong> Try a different domain.</td></tr>`;
+          setConsole(`scan complete -- 0 live subdomains for ${data.domain}`);
+          return;
+        }
+
+        let html = "";
+        live.forEach((r, i) => {
+          const badge = badgeClass(r.status_code);
+          html += `<tr>
+            <td>${i + 1}</td>
+            <td class="col-subdomain">${r.subdomain}</td>
+            <td class="col-url">${r.url}</td>
+            <td><span class="badge ${badge}">${r.status_code}</span></td>
+            <td>${r.server_banner}</td>
+          </tr>`;
+        });
+
+        resultsBody.innerHTML = html;
+        setConsole(`scan complete -- ${live.length} live subdomains for ${data.domain}`);
+
+      } catch (err) {
+        resultsBody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:30px;color:#f85149;">
+          <strong>Error:</strong> ${err.message}</td></tr>`;
+        setConsole(`error: ${err.message}`);
+      } finally {
+        scanBtn.classList.remove("loading");
+        scanBtn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

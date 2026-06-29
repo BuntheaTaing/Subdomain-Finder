@@ -1,0 +1,91 @@
+╔══════════════════════════════════════════════════════════════╗
+║              SUBSETTER — Subdomain Finder Setup              ║
+║                    v1.0 — OSINT Enumeration                  ║
+╚══════════════════════════════════════════════════════════════╝
+
+
+REQUIREMENTS
+═══════════════════════════════════════════════════════════════
+
+  • Python 3.7 or higher
+  • A modern web browser (Chrome, Firefox, Edge, etc.)
+  • No external Python packages required (uses only stdlib)
+
+
+FILE STRUCTURE
+═══════════════════════════════════════════════════════════════
+
+  SubDomain-Finder/
+  ├── backend.py       ← Python HTTP server (scanner engine)
+  ├── index.html       ← Web dashboard UI
+  ├── README.md        ← Full documentation
+  └── setup.txt        ← This file
+
+
+STEP 1 — START THE BACKEND
+═══════════════════════════════════════════════════════════════
+
+  Open a terminal / command prompt and run:
+
+      python backend.py
+
+  You should see:
+
+      [*] Subdomain Finder backend listening on http://0.0.0.0:8081
+      [*] Use  http://localhost:8081/scan?domain=target.com
+
+
+STEP 2 — OPEN THE DASHBOARD
+═══════════════════════════════════════════════════════════════
+
+  Open index.html in your web browser.
+
+  You can:
+    • Double-click index.html (works in most browsers)
+    • Or serve it locally:
+        python -m http.server 8000
+        → then visit http://localhost:8000
+
+
+STEP 3 — SCAN A DOMAIN
+═══════════════════════════════════════════════════════════════
+
+  1.  Enter a domain (e.g. hackerone.com) in the input field
+  2.  Click "Scan" or press Enter
+  3.  Wait for results to populate the table
+
+
+TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════
+
+  Backend won't start?
+    → Check Python version:  python --version  (must be 3.7+)
+    → Port 8081 may be in use. Kill the process or change PORT
+      in backend.py (line 330)
+
+  Dashboard shows "backend offline"?
+    → Make sure backend.py is running
+    → Check for firewall blocking port 8081
+    → The dashboard polls /health every 15 seconds
+
+  No subdomains found?
+    → The wordlist is generic; add targets-specific subdomains
+    → Some networks block unknown hostnames — try a VPN/DNS change
+    → Increase timeout in check_subdomain() (default: 4.0s)
+
+  Scan takes too long?
+    → Reduce max_workers or trim the wordlist in backend.py
+
+
+CONTACT
+═══════════════════════════════════════════════════════════════
+
+  This is an advanced tool. If you need the full source code
+  without encryption, contact:
+
+      Telegram:  @taingbunthea
+      Author:    thea
+
+  ⚠  For authorized security testing and educational use only.
+
+───────────────────────────────────────────────────────────────
